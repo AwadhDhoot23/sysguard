@@ -51,6 +51,8 @@ The `ssh.*` checks report the effective value per scope (`global` or `Match User
 
 ## Roadmap and known gaps
 
-The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: malformed meminfo values, cgroup CPU quotas, optional systemd checks, `sshd_config` parsing, bounded symlink-safe reads, a versioned JSON contract, CLI thresholds, and a CI matrix. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
+The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: malformed meminfo values, cgroup CPU quotas, optional systemd checks, a versioned JSON contract, and CLI thresholds. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
+
+Solved so far: [tab-separated and Match-scoped sshd_config handling](https://github.com/lumen482/sysguard/issues/4), [bounded symlink-safe config reads](https://github.com/lumen482/sysguard/issues/5), and the [Python 3.10–3.14 CI matrix with an 85% coverage floor](https://github.com/lumen482/sysguard/issues/8).
 
 Licensed under [MIT](LICENSE).
