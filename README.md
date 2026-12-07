@@ -43,6 +43,12 @@ from sysguard.cli import run
 run(["--format", "json"], reader=my_fake_reader)
 ```
 
+## Security notes
+
+Config reads are bounded (1 MiB per file), regular-file-only, and use `O_NOFOLLOW`, so symlink plants and oversized files cannot turn the audit into an information leak or an OOM. Unreadable files degrade to `severity="unknown"` instead of fabricating a verdict.
+
+The `ssh.*` checks report the effective value per scope (`global` or `Match User ...`) using last-assignment-wins semantics. They are a lint, not a replacement for `sshd -T`.
+
 ## Roadmap and known gaps
 
 The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: malformed meminfo values, cgroup CPU quotas, optional systemd checks, `sshd_config` parsing, bounded symlink-safe reads, a versioned JSON contract, CLI thresholds, and a CI matrix. Issues labelled `good first issue` and `help wanted` are open to outside contributors.

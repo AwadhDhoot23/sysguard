@@ -52,19 +52,32 @@ _INSECURE_SSH = {
 
 
 def check_ssh_config(text: str) -> list[Finding]:
-    """Flag known-risky sshd_config directives; comments and safe values are ignored."""
-    findings: list[Finding] = []
+    """Flag effective risky sshd_config values, honouring scopes and last-assignment-wins."""
+    scope = "global"
+    effective: dict[tuple[str, str], tuple[str, tuple[str, str, str]]] = {}
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
-        key, sep, value = stripped.partition(" ")
-        if not sep:
-            key, _, value = stripped.partition("=")
-        rule = _INSECURE_SSH.get(key.lower())
-        if rule and value.strip().lower() == rule[1]:
-            findings.append(Finding(rule[0], "warning", rule[2]))
-    return findings
+        parts = stripped.split(None, 1)
+        if len(parts) != 2:
+            continue
+        key, value = parts[0], parts[1].split("#", 1)[0].strip()
+        if "=" in key:
+            key, _, value = key.partition("=")
+            value = value.split("#", 1)[0].strip()
+        key = key.lower()
+        if key == "match":
+            scope = f"Match {value}"
+            continue
+        rule = _INSECURE_SSH.get(key)
+        if rule:
+            effective[(key, scope)] = (value.lower(), rule)
+    return [
+        Finding(rule[0], "warning", rule[2], {"scope": scope})
+        for (_key, scope), (value, rule) in effective.items()
+        if value == rule[1]
+    ]
 
 
 def evaluate_disk(used_percent: float, warn_at: float = 85.0,
