@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lumen482-sysguard"
+version = "0.1.0"
+description = "Read-only Linux health and security checks, testable and dependency-free"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["sysguard"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
