@@ -32,9 +32,18 @@ def run(argv=None, reader=None) -> int:
     else:
         cpu_count, cpu_source = reader.cpu_count(), "host"
     try:
-        disk_finding = evaluate_disk(reader.disk_usage(args.disk_path))
+        if hasattr(reader, "disk_usage_bytes"):
+            total, used, free = reader.disk_usage_bytes(args.disk_path)
+            percent = 100.0 * used / total if total else 0.0
+            disk_finding = evaluate_disk(
+                percent, path=args.disk_path, total_bytes=total,
+                used_bytes=used, available_bytes=free,
+            )
+        else:
+            disk_finding = evaluate_disk(reader.disk_usage(args.disk_path), path=args.disk_path)
     except OSError as exc:
-        disk_finding = Finding("disk", "unknown", f"disk usage unavailable: {exc}")
+        disk_finding = Finding("disk", "unknown", f"disk usage unavailable: {exc}",
+                               {"path": args.disk_path})
     findings = [
         evaluate_memory(parse_meminfo(reader.meminfo())),
         evaluate_load(parse_loadavg(reader.loadavg()), cpu_count, cpu_source=cpu_source),

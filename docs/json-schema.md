@@ -35,7 +35,7 @@ Example, generated on a healthy host (the disk percentage and messages vary by h
 - `findings[]`: sorted by severity (`critical` first), then by `check` name.
 - `findings[].check`: stable identifier such as `memory`, `load`, `disk`, `ssh.root_login`.
 - `findings[].severity`: one of the four values above. `unknown` means the check could not obtain trustworthy data — it is never a pass and never a failure.
-- `findings[].detail`: check-specific numbers and context. `cpu_source` is `host`, `cgroup-v1`, or `cgroup-v2`; `scope` is `global` or a `Match ...` block from `sshd_config`.
+- `findings[].detail`: check-specific numbers and context. `cpu_source` is `host`, `cgroup-v1`, or `cgroup-v2`; `scope` is `global` or a `Match ...` block from `sshd_config`. Disk findings always carry `path`; when the reader can supply byte totals they also carry `total_bytes`, `used_bytes`, and `available_bytes` alongside the stable `used_percent` field. These fields were added under schema version 1 because nothing was removed or renamed.
 
 ## Exit codes
 

@@ -1,5 +1,6 @@
 """Read-only access to the host. No writes, no shell execution."""
 
+import glob
 import math
 import os
 import shutil
@@ -51,7 +52,27 @@ class HostReader:
         return self._read(self.loadavg_path)
 
     def ssh_config(self) -> str:
-        return self._read(self.ssh_path)
+        """Return the main config followed by its Include drop-ins, in glob order."""
+        main = self._read(self.ssh_path)
+        if not main:
+            return ""
+        pieces: list[str] = []
+        for line in main.splitlines():
+            stripped = line.strip()
+            parts = stripped.split(None, 1)
+            if not stripped.startswith("#") and len(parts) == 2 and parts[0].lower() == "include":
+                pattern = parts[1].split("#", 1)[0].strip()
+                if pattern:
+                    path = Path(pattern)
+                    if not path.is_absolute():
+                        path = self.ssh_path.parent / path
+                    for candidate in sorted(glob.glob(str(path))):
+                        content = self._read(Path(candidate))
+                        if content:
+                            pieces.append(content.rstrip("\n"))
+                continue
+            pieces.append(line)
+        return "\n".join(pieces)
 
     def cpu_count(self) -> int:
         return os.cpu_count() or 1
@@ -89,3 +110,7 @@ class HostReader:
         if not usage.total:
             return 0.0
         return 100.0 * usage.used / usage.total
+
+    def disk_usage_bytes(self, path: str) -> tuple[int, int, int]:
+        usage = shutil.disk_usage(path)
+        return usage.total, usage.used, usage.free

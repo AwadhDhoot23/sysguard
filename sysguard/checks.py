@@ -81,13 +81,22 @@ def check_ssh_config(text: str) -> list[Finding]:
     ]
 
 
-def evaluate_disk(used_percent: float, warn_at: float = 85.0,
-                  critical_at: float = 95.0) -> Finding:
+def evaluate_disk(used_percent: float, warn_at: float = 85.0, critical_at: float = 95.0,
+                  *, path: str | None = None, total_bytes: int | None = None,
+                  used_bytes: int | None = None, available_bytes: int | None = None) -> Finding:
     if used_percent >= critical_at:
         severity = "critical"
     elif used_percent >= warn_at:
         severity = "warning"
     else:
         severity = "ok"
-    return Finding("disk", severity, f"disk usage: {used_percent:.1f}%",
-                   {"used_percent": round(used_percent, 2)})
+    detail: dict = {"used_percent": round(used_percent, 2)}
+    if path is not None:
+        detail["path"] = path
+    if total_bytes is not None:
+        detail["total_bytes"] = total_bytes
+    if used_bytes is not None:
+        detail["used_bytes"] = used_bytes
+    if available_bytes is not None:
+        detail["available_bytes"] = available_bytes
+    return Finding("disk", severity, f"disk usage: {used_percent:.1f}%", detail)
