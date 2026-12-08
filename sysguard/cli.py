@@ -8,6 +8,12 @@ from .host import HostReader
 from .proc import parse_loadavg, parse_meminfo
 from .report import Report
 
+_ALL_CHECKS = ("memory", "load", "disk", "ssh")
+_THRESHOLD_PAIRS = (
+    ("warn_memory", "critical_memory", "memory"),
+    ("warn_disk", "critical_disk", "disk"),
+    ("warn_load_factor", "critical_load_factor", "load"),
+)
 _FAIL_SEVERITIES = {
     "none": set(),
     "warning": {"warning", "critical"},
@@ -21,35 +27,75 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--fail-on", choices=tuple(_FAIL_SEVERITIES), default="warning")
     parser.add_argument("--disk-path", default="/")
     parser.add_argument("--quiet", action="store_true", help="suppress stdout, keep the exit code")
+    parser.add_argument("--only", help="comma-separated checks to run: memory,load,disk,ssh")
+    parser.add_argument("--warn-memory", type=float, help="warn below this %% of available memory")
+    parser.add_argument("--critical-memory", type=float, help="critical below this %% of available memory")
+    parser.add_argument("--warn-disk", type=float, help="warn at this %% disk usage")
+    parser.add_argument("--critical-disk", type=float, help="critical at this %% disk usage")
+    parser.add_argument("--warn-load-factor", type=float, help="warn at this load per CPU")
+    parser.add_argument("--critical-load-factor", type=float, help="critical at this load per CPU")
     return parser
 
 
 def run(argv=None, reader=None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    selected = _ALL_CHECKS
+    if args.only:
+        selected = tuple(name.strip() for name in args.only.split(",") if name.strip())
+        unknown = [name for name in selected if name not in _ALL_CHECKS]
+        if unknown:
+            parser.error(f"unknown check(s): {', '.join(unknown)}")
+    for warn_name, critical_name, check in _THRESHOLD_PAIRS:
+        warn = getattr(args, warn_name)
+        critical = getattr(args, critical_name)
+        if warn is not None and critical is not None:
+            inverted = critical >= warn if check == "memory" else critical <= warn
+            if inverted:
+                relation = "lower than" if check == "memory" else "greater than"
+                parser.error(f"--critical-{check} must be {relation} --warn-{check}")
+
     reader = reader or HostReader()
-    if hasattr(reader, "effective_cpu_count"):
-        cpu_count, cpu_source = reader.effective_cpu_count()
-    else:
-        cpu_count, cpu_source = reader.cpu_count(), "host"
-    try:
-        if hasattr(reader, "disk_usage_bytes"):
-            total, used, free = reader.disk_usage_bytes(args.disk_path)
-            percent = 100.0 * used / total if total else 0.0
-            disk_finding = evaluate_disk(
-                percent, path=args.disk_path, total_bytes=total,
-                used_bytes=used, available_bytes=free,
-            )
+    findings: list[Finding] = []
+    if "memory" in selected:
+        findings.append(evaluate_memory(
+            parse_meminfo(reader.meminfo()),
+            warn_below=args.warn_memory if args.warn_memory is not None else 20.0,
+            critical_below=args.critical_memory if args.critical_memory is not None else 10.0,
+        ))
+    if "load" in selected:
+        if hasattr(reader, "effective_cpu_count"):
+            cpu_count, cpu_source = reader.effective_cpu_count()
         else:
-            disk_finding = evaluate_disk(reader.disk_usage(args.disk_path), path=args.disk_path)
-    except OSError as exc:
-        disk_finding = Finding("disk", "unknown", f"disk usage unavailable: {exc}",
-                               {"path": args.disk_path})
-    findings = [
-        evaluate_memory(parse_meminfo(reader.meminfo())),
-        evaluate_load(parse_loadavg(reader.loadavg()), cpu_count, cpu_source=cpu_source),
-        disk_finding,
-        *check_ssh_config(reader.ssh_config()),
-    ]
+            cpu_count, cpu_source = reader.cpu_count(), "host"
+        findings.append(evaluate_load(
+            parse_loadavg(reader.loadavg()), cpu_count, cpu_source=cpu_source,
+            warn_factor=args.warn_load_factor if args.warn_load_factor is not None else 2.0,
+            critical_factor=args.critical_load_factor if args.critical_load_factor is not None else 4.0,
+        ))
+    if "disk" in selected:
+        try:
+            if hasattr(reader, "disk_usage_bytes"):
+                total, used, free = reader.disk_usage_bytes(args.disk_path)
+                percent = 100.0 * used / total if total else 0.0
+                disk_finding = evaluate_disk(
+                    percent, path=args.disk_path, total_bytes=total,
+                    used_bytes=used, available_bytes=free,
+                    warn_at=args.warn_disk if args.warn_disk is not None else 85.0,
+                    critical_at=args.critical_disk if args.critical_disk is not None else 95.0,
+                )
+            else:
+                disk_finding = evaluate_disk(
+                    reader.disk_usage(args.disk_path), path=args.disk_path,
+                    warn_at=args.warn_disk if args.warn_disk is not None else 85.0,
+                    critical_at=args.critical_disk if args.critical_disk is not None else 95.0,
+                )
+        except OSError as exc:
+            disk_finding = Finding("disk", "unknown", f"disk usage unavailable: {exc}",
+                                   {"path": args.disk_path})
+        findings.append(disk_finding)
+    if "ssh" in selected:
+        findings.extend(check_ssh_config(reader.ssh_config()))
     report = Report(findings)
     if not args.quiet:
         if args.format == "json":
