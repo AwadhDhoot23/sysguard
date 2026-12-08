@@ -100,7 +100,8 @@ def run(argv=None, reader=None) -> int:
                                    {"path": args.disk_path})
         findings.append(disk_finding)
     if "ssh" in selected:
-        findings.extend(check_ssh_config(reader.ssh_config()))
+        ssh_text = reader.ssh_config_sourced() if hasattr(reader, "ssh_config_sourced") else reader.ssh_config()
+        findings.extend(check_ssh_config(ssh_text))
     if "systemd" in selected:
         if not hasattr(reader, "failed_units"):
             findings.append(Finding("systemd", "unknown", "systemd check unavailable"))

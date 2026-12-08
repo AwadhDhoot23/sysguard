@@ -54,9 +54,13 @@ _INSECURE_SSH = {
 def check_ssh_config(text: str) -> list[Finding]:
     """Flag effective risky sshd_config values using sshd's first-assignment-wins rule."""
     scope = "global"
-    effective: dict[tuple[str, str], tuple[str, tuple[str, str, str]]] = {}
+    source: str | None = None
+    effective: dict[tuple[str, str], tuple[str, tuple[str, str, str], str | None]] = {}
     for line in text.splitlines():
         stripped = line.strip()
+        if stripped.startswith("# source:"):
+            source = stripped.split(":", 1)[1].strip()
+            continue
         if not stripped or stripped.startswith("#"):
             continue
         parts = stripped.split(None, 1)
@@ -73,12 +77,16 @@ def check_ssh_config(text: str) -> list[Finding]:
         rule = _INSECURE_SSH.get(key)
         if rule:
             # sshd uses the first obtained value for each keyword in a scope.
-            effective.setdefault((key, scope), (value.lower(), rule))
-    return [
-        Finding(rule[0], "warning", rule[2], {"scope": scope})
-        for (_key, scope), (value, rule) in effective.items()
-        if value == rule[1]
-    ]
+            effective.setdefault((key, scope), (value.lower(), rule, source))
+    findings = []
+    for (_key, scope), (value, rule, finding_source) in effective.items():
+        if value != rule[1]:
+            continue
+        detail = {"scope": scope}
+        if finding_source:
+            detail["source"] = finding_source
+        findings.append(Finding(rule[0], "warning", rule[2], detail))
+    return findings
 
 
 def evaluate_disk(used_percent: float, warn_at: float = 85.0, critical_at: float = 95.0,

@@ -91,12 +91,12 @@ class HostReader:
     def loadavg(self) -> str:
         return self._read(self.loadavg_path)
 
-    def ssh_config(self) -> str:
-        """Return the main config followed by its Include drop-ins, in glob order."""
+    def ssh_config_sourced(self) -> str:
+        """Return config lines tagged with `# source: PATH`, in sshd processing order."""
         main = self._read(self.ssh_path)
         if not main:
             return ""
-        pieces: list[str] = []
+        pieces = [f"# source: {self.ssh_path}"]
         for line in main.splitlines():
             stripped = line.strip()
             parts = stripped.split(None, 1)
@@ -109,10 +109,14 @@ class HostReader:
                     for candidate in sorted(glob.glob(str(path))):
                         content = self._read(Path(candidate))
                         if content:
+                            pieces.append(f"# source: {candidate}")
                             pieces.append(content.rstrip("\n"))
                 continue
             pieces.append(line)
         return "\n".join(pieces)
+
+    def ssh_config(self) -> str:
+        return self.ssh_config_sourced()
 
     def failed_units(self, runner=None) -> list[dict[str, str]]:
         return run_systemctl_failed(runner)
