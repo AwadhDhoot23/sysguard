@@ -44,10 +44,15 @@ def evaluate_load(loadavg: dict, cpu_count: int, warn_factor: float = 2.0,
                    {"load1_per_cpu": round(ratio, 2), "cpu_source": cpu_source})
 
 
+_KBD_KEY = "kbdinteractiveauthentication"
+_KBD_ALIASES = {_KBD_KEY, "challengeresponseauthentication"}
+
 _INSECURE_SSH = {
     "permitrootlogin": ("ssh.root_login", "yes", "PermitRootLogin allows direct root login"),
     "passwordauthentication": ("ssh.password_auth", "yes", "PasswordAuthentication allows brute-force logins"),
     "x11forwarding": ("ssh.x11_forwarding", "yes", "X11Forwarding is enabled"),
+    _KBD_KEY: ("ssh.kbd_interactive_auth", "yes",
+               "KbdInteractiveAuthentication can allow PAM/password logins"),
 }
 
 
@@ -71,6 +76,10 @@ def check_ssh_config(text: str) -> list[Finding]:
             key, _, value = key.partition("=")
             value = value.split("#", 1)[0].strip()
         key = key.lower()
+        if key in _KBD_ALIASES:
+            # sshd treats the deprecated name as the same keyword: the first
+            # assignment of either spelling wins within a scope.
+            key = _KBD_KEY
         if key == "match":
             scope = f"Match {value}"
             continue
