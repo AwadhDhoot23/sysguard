@@ -40,8 +40,12 @@ def evaluate_load(loadavg: dict, cpu_count: int, warn_factor: float = 2.0,
         severity = "warning"
     else:
         severity = "ok"
-    return Finding("load", severity, f"1m load per CPU: {ratio:.2f}",
-                   {"load1_per_cpu": round(ratio, 2), "cpu_source": cpu_source})
+    detail = {"load1_per_cpu": round(ratio, 2), "cpu_source": cpu_source}
+    for window, key in ((5, "five"), (15, "fifteen")):
+        average = loadavg.get(key)
+        if average is not None:
+            detail[f"load{window}_per_cpu"] = round(average / cpu_count, 2)
+    return Finding("load", severity, f"1m load per CPU: {ratio:.2f}", detail)
 
 
 _KBD_KEY = "kbdinteractiveauthentication"
