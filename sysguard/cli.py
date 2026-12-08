@@ -114,10 +114,13 @@ def run(argv=None, reader=None) -> int:
                 if not units:
                     findings.append(Finding("systemd", "ok", "no failed systemd units"))
                 for unit in units:
+                    detail = {"unit": unit["unit"], "description": unit["description"]}
+                    for state in ("load", "active", "sub"):
+                        if state in unit:
+                            detail[state] = unit[state]
                     findings.append(Finding(
                         "systemd.failed", "warning",
-                        f"{unit['unit']}: {unit['description']}",
-                        {"unit": unit["unit"], "description": unit["description"]},
+                        f"{unit['unit']}: {unit['description']}", detail,
                     ))
     report = Report(findings)
     if not args.quiet:

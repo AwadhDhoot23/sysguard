@@ -40,8 +40,20 @@ def test_parse_failed_units_from_systemctl_output():
     text = ("● cloud-init-main.service loaded failed failed Cloud-init: Single Process\n"
             "getty@tty1.service loaded failed failed getty on tty1\n")
     assert parse_failed_units(text) == [
-        {"unit": "cloud-init-main.service", "description": "Cloud-init: Single Process"},
-        {"unit": "getty@tty1.service", "description": "getty on tty1"},
+        {
+            "unit": "cloud-init-main.service",
+            "load": "loaded",
+            "active": "failed",
+            "sub": "failed",
+            "description": "Cloud-init: Single Process",
+        },
+        {
+            "unit": "getty@tty1.service",
+            "load": "loaded",
+            "active": "failed",
+            "sub": "failed",
+            "description": "getty on tty1",
+        },
     ]
 
 

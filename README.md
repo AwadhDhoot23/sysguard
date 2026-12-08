@@ -10,7 +10,7 @@ Read-only Linux health and security checks. No writes, no shell calls, no third-
 | `load` | `/proc/loadavg` + effective CPU count (cgroup v2/v1 quota aware) | 1m load per CPU at/above 2 (critical at 4) |
 | `disk` | `shutil.disk_usage` | filesystem at/above 85% (critical at 95%); detail includes the checked path and byte totals |
 | `ssh.*` | `/etc/ssh/sshd_config` + `Include` drop-ins | `PermitRootLogin yes`, `PasswordAuthentication yes`, `X11Forwarding yes` |
-| `systemd.failed` | `systemctl --failed --no-legend --plain` (opt-in) | one warning per failed unit |
+| `systemd.failed` | `systemctl --failed --no-legend --plain` (opt-in) | one warning per failed unit; `detail` includes `load`, `active` and `sub` when available |
 
 ## Usage
 
@@ -60,8 +60,8 @@ The `ssh.*` checks follow `Include` globs in place, read drop-ins through the sa
 
 ## Roadmap and known gaps
 
-The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: multiple `Include` patterns per line and systemd unit state detail. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
+The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: multiple `Include` patterns per line and targeted world-writable directory checks. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
 
-Solved so far: [sshd finding provenance](https://github.com/lumen482/sysguard/issues/12), [failed-systemd-unit checks](https://github.com/lumen482/sysguard/issues/3), [check selection and custom thresholds](https://github.com/lumen482/sysguard/issues/7), [sshd drop-ins](https://github.com/lumen482/sysguard/issues/10), [disk path and byte totals](https://github.com/lumen482/sysguard/issues/11), [versioned JSON and quiet mode](https://github.com/lumen482/sysguard/issues/6), [malformed meminfo validation](https://github.com/lumen482/sysguard/issues/1), [cgroup-aware CPU quotas](https://github.com/lumen482/sysguard/issues/2), [tab-separated and Match-scoped sshd_config handling](https://github.com/lumen482/sysguard/issues/4), [bounded symlink-safe config reads](https://github.com/lumen482/sysguard/issues/5), and the [Python 3.10–3.14 CI matrix with an 85% coverage floor](https://github.com/lumen482/sysguard/issues/8).
+Solved so far: [systemd unit state detail](https://github.com/lumen482/sysguard/issues/14), [sshd finding provenance](https://github.com/lumen482/sysguard/issues/12), [failed-systemd-unit checks](https://github.com/lumen482/sysguard/issues/3), [check selection and custom thresholds](https://github.com/lumen482/sysguard/issues/7), [sshd drop-ins](https://github.com/lumen482/sysguard/issues/10), [disk path and byte totals](https://github.com/lumen482/sysguard/issues/11), [versioned JSON and quiet mode](https://github.com/lumen482/sysguard/issues/6), [malformed meminfo validation](https://github.com/lumen482/sysguard/issues/1), [cgroup-aware CPU quotas](https://github.com/lumen482/sysguard/issues/2), [tab-separated and Match-scoped sshd_config handling](https://github.com/lumen482/sysguard/issues/4), [bounded symlink-safe config reads](https://github.com/lumen482/sysguard/issues/5), and the [Python 3.10–3.14 CI matrix with an 85% coverage floor](https://github.com/lumen482/sysguard/issues/8).
 
 Licensed under [MIT](LICENSE).

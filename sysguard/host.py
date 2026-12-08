@@ -23,15 +23,14 @@ def parse_failed_units(text: str) -> list[dict[str, str]]:
         tokens = line.split()
         if tokens and tokens[0] in ("●", "*"):
             tokens = tokens[1:]
-        if len(tokens) < 4:
+        if len(tokens) < 5 or "failed" not in tokens[1:4]:
             continue
-        failed_positions = [i for i in range(1, min(4, len(tokens))) if tokens[i] == "failed"]
-        if not failed_positions:
-            continue
-        failed_at = max(failed_positions)
         units.append({
             "unit": tokens[0],
-            "description": " ".join(tokens[failed_at + 1:]),
+            "load": tokens[1],
+            "active": tokens[2],
+            "sub": tokens[3],
+            "description": " ".join(tokens[4:]),
         })
     return units
 
