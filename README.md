@@ -47,7 +47,7 @@ run(["--format", "json"], reader=my_fake_reader)
 
 Config reads are bounded (1 MiB per file), regular-file-only, and use `O_NOFOLLOW`, so symlink plants and oversized files cannot turn the audit into an information leak or an OOM. Unreadable files, malformed meminfo, and an unmountable `--disk-path` degrade to `severity="unknown"` instead of fabricating a verdict. Load findings carry `detail.cpu_source` (`host`, `cgroup-v1`, or `cgroup-v2`) so the denominator can be audited.
 
-The `ssh.*` checks report the effective value per scope (`global` or `Match User ...`) using last-assignment-wins semantics. They are a lint, not a replacement for `sshd -T`.
+The `ssh.*` checks report the effective value per scope (`global` or `Match User ...`) using sshd's first-assignment-wins semantics. They are a lint, not a replacement for `sshd -T`.
 
 ## Roadmap and known gaps
 

@@ -6,8 +6,9 @@ def test_tab_separated_directive_is_detected():
     assert [f.check for f in findings] == ["ssh.root_login"]
 
 
-def test_last_assignment_within_a_scope_wins():
-    assert check_ssh_config("PermitRootLogin yes\nPermitRootLogin no\n") == []
+def test_first_assignment_within_a_scope_wins():
+    assert [f.check for f in check_ssh_config("PermitRootLogin yes\nPermitRootLogin no\n")] == ["ssh.root_login"]
+    assert check_ssh_config("PermitRootLogin no\nPermitRootLogin yes\n") == []
 
 
 def test_inline_comment_does_not_hide_an_insecure_value():

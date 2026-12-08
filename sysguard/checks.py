@@ -52,7 +52,7 @@ _INSECURE_SSH = {
 
 
 def check_ssh_config(text: str) -> list[Finding]:
-    """Flag effective risky sshd_config values, honouring scopes and last-assignment-wins."""
+    """Flag effective risky sshd_config values using sshd's first-assignment-wins rule."""
     scope = "global"
     effective: dict[tuple[str, str], tuple[str, tuple[str, str, str]]] = {}
     for line in text.splitlines():
@@ -72,7 +72,8 @@ def check_ssh_config(text: str) -> list[Finding]:
             continue
         rule = _INSECURE_SSH.get(key)
         if rule:
-            effective[(key, scope)] = (value.lower(), rule)
+            # sshd uses the first obtained value for each keyword in a scope.
+            effective.setdefault((key, scope), (value.lower(), rule))
     return [
         Finding(rule[0], "warning", rule[2], {"scope": scope})
         for (_key, scope), (value, rule) in effective.items()
