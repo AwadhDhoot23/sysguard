@@ -7,7 +7,7 @@ Read-only Linux health and security checks. No writes, no shell calls, no third-
 | Check | Source | Warns when |
 |---|---|---|
 | `memory` | `/proc/meminfo` | available memory below 20% (critical below 10%) |
-| `load` | `/proc/loadavg` + effective CPU count (cgroup v2/v1 quota aware) | 1m load per CPU at/above 2 (critical at 4) |
+| `load` | `/proc/loadavg` + effective CPU count (cgroup v2/v1 quota aware) | 1m load per CPU at/above 2 (critical at 4). Details include 5m and 15m load per CPU when available. |
 | `disk` | `shutil.disk_usage` | filesystem at/above 85% (critical at 95%); detail includes the checked path and byte totals |
 | `ssh.*` | `/etc/ssh/sshd_config` + `Include` drop-ins | `PermitRootLogin yes`, `PasswordAuthentication yes`, `X11Forwarding yes`, `KbdInteractiveAuthentication yes` (and its deprecated alias) |
 | `systemd.failed` | `systemctl --failed --no-legend --plain` (opt-in) | one warning per failed unit; `detail` includes `load`, `active` and `sub` when available |
