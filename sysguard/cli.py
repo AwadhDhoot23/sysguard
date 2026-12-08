@@ -3,7 +3,7 @@
 import argparse
 import json
 
-from .checks import check_ssh_config, evaluate_disk, evaluate_load, evaluate_memory
+from .checks import Finding, check_ssh_config, evaluate_disk, evaluate_load, evaluate_memory
 from .host import HostReader
 from .proc import parse_loadavg, parse_meminfo
 from .report import Report
@@ -26,10 +26,18 @@ def build_parser() -> argparse.ArgumentParser:
 def run(argv=None, reader=None) -> int:
     args = build_parser().parse_args(argv)
     reader = reader or HostReader()
+    if hasattr(reader, "effective_cpu_count"):
+        cpu_count, cpu_source = reader.effective_cpu_count()
+    else:
+        cpu_count, cpu_source = reader.cpu_count(), "host"
+    try:
+        disk_finding = evaluate_disk(reader.disk_usage(args.disk_path))
+    except OSError as exc:
+        disk_finding = Finding("disk", "unknown", f"disk usage unavailable: {exc}")
     findings = [
         evaluate_memory(parse_meminfo(reader.meminfo())),
-        evaluate_load(parse_loadavg(reader.loadavg()), reader.cpu_count()),
-        evaluate_disk(reader.disk_usage(args.disk_path)),
+        evaluate_load(parse_loadavg(reader.loadavg()), cpu_count, cpu_source=cpu_source),
+        disk_finding,
         *check_ssh_config(reader.ssh_config()),
     ]
     report = Report(findings)

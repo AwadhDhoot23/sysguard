@@ -12,9 +12,12 @@ def parse_meminfo(text: str) -> dict[str, int]:
         if not parts:
             continue
         try:
-            fields[key.strip()] = int(parts[0])
+            number = int(parts[0])
         except ValueError:
             continue
+        if number < 0:
+            continue
+        fields[key.strip()] = number
     return fields
 
 

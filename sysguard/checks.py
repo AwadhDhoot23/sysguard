@@ -15,7 +15,7 @@ def evaluate_memory(meminfo: dict[str, int], warn_below: float = 20.0,
                     critical_below: float = 10.0) -> Finding:
     total = meminfo.get("MemTotal")
     available = meminfo.get("MemAvailable")
-    if not total or available is None:
+    if not total or total < 0 or available is None or available > total:
         return Finding("memory", "unknown", "MemTotal/MemAvailable missing or invalid")
     percent = 100.0 * available / total
     if percent < critical_below:
@@ -29,7 +29,7 @@ def evaluate_memory(meminfo: dict[str, int], warn_below: float = 20.0,
 
 
 def evaluate_load(loadavg: dict, cpu_count: int, warn_factor: float = 2.0,
-                  critical_factor: float = 4.0) -> Finding:
+                  critical_factor: float = 4.0, cpu_source: str = "host") -> Finding:
     one = loadavg.get("one")
     if one is None or not cpu_count or cpu_count <= 0:
         return Finding("load", "unknown", "load average or CPU count unavailable")
@@ -41,7 +41,7 @@ def evaluate_load(loadavg: dict, cpu_count: int, warn_factor: float = 2.0,
     else:
         severity = "ok"
     return Finding("load", severity, f"1m load per CPU: {ratio:.2f}",
-                   {"load1_per_cpu": round(ratio, 2)})
+                   {"load1_per_cpu": round(ratio, 2), "cpu_source": cpu_source})
 
 
 _INSECURE_SSH = {

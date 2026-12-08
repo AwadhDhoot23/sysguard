@@ -7,7 +7,7 @@ Read-only Linux health and security checks. No writes, no shell calls, no third-
 | Check | Source | Warns when |
 |---|---|---|
 | `memory` | `/proc/meminfo` | available memory below 20% (critical below 10%) |
-| `load` | `/proc/loadavg` + CPU count | 1m load per CPU at/above 2 (critical at 4) |
+| `load` | `/proc/loadavg` + effective CPU count (cgroup v2/v1 quota aware) | 1m load per CPU at/above 2 (critical at 4) |
 | `disk` | `shutil.disk_usage` | filesystem at/above 85% (critical at 95%) |
 | `ssh.*` | `/etc/ssh/sshd_config` | `PermitRootLogin yes`, `PasswordAuthentication yes`, `X11Forwarding yes` |
 
@@ -45,14 +45,14 @@ run(["--format", "json"], reader=my_fake_reader)
 
 ## Security notes
 
-Config reads are bounded (1 MiB per file), regular-file-only, and use `O_NOFOLLOW`, so symlink plants and oversized files cannot turn the audit into an information leak or an OOM. Unreadable files degrade to `severity="unknown"` instead of fabricating a verdict.
+Config reads are bounded (1 MiB per file), regular-file-only, and use `O_NOFOLLOW`, so symlink plants and oversized files cannot turn the audit into an information leak or an OOM. Unreadable files, malformed meminfo, and an unmountable `--disk-path` degrade to `severity="unknown"` instead of fabricating a verdict. Load findings carry `detail.cpu_source` (`host`, `cgroup-v1`, or `cgroup-v2`) so the denominator can be audited.
 
 The `ssh.*` checks report the effective value per scope (`global` or `Match User ...`) using last-assignment-wins semantics. They are a lint, not a replacement for `sshd -T`.
 
 ## Roadmap and known gaps
 
-The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: malformed meminfo values, cgroup CPU quotas, optional systemd checks, a versioned JSON contract, and CLI thresholds. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
+The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: optional systemd checks, a versioned JSON contract, and CLI thresholds. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
 
-Solved so far: [tab-separated and Match-scoped sshd_config handling](https://github.com/lumen482/sysguard/issues/4), [bounded symlink-safe config reads](https://github.com/lumen482/sysguard/issues/5), and the [Python 3.10–3.14 CI matrix with an 85% coverage floor](https://github.com/lumen482/sysguard/issues/8).
+Solved so far: [malformed meminfo validation](https://github.com/lumen482/sysguard/issues/1), [cgroup-aware CPU quotas](https://github.com/lumen482/sysguard/issues/2), [tab-separated and Match-scoped sshd_config handling](https://github.com/lumen482/sysguard/issues/4), [bounded symlink-safe config reads](https://github.com/lumen482/sysguard/issues/5), and the [Python 3.10–3.14 CI matrix with an 85% coverage floor](https://github.com/lumen482/sysguard/issues/8).
 
 Licensed under [MIT](LICENSE).
