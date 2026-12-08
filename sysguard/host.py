@@ -59,17 +59,21 @@ class HostReader:
         self.cgroup_v2_path = Path(cgroup_v2_path)
         self.cgroup_v1_dir = Path(cgroup_v1_dir)
 
-    def _read(self, path: Path) -> str:
-        """Read a bounded, regular file without following symlinks. Fail closed."""
+    def _read_status(self, path: Path) -> tuple[str, bool]:
+        """Read a bounded regular file without following symlinks.
+
+        Returns (text, readable). An empty but readable file is ("", True);
+        every failure is ("", False) so callers can fail closed.
+        """
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
         try:
             fd = os.open(path, flags)
         except OSError:
-            return ""
+            return "", False
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode):
-                return ""
+                return "", False
             chunks: list[bytes] = []
             remaining = MAX_FILE_BYTES
             while remaining > 0:
@@ -78,11 +82,14 @@ class HostReader:
                     break
                 chunks.append(chunk)
                 remaining -= len(chunk)
-            return b"".join(chunks).decode("utf-8", errors="replace")
+            return b"".join(chunks).decode("utf-8", errors="replace"), True
         except OSError:
-            return ""
+            return "", False
         finally:
             os.close(fd)
+
+    def _read(self, path: Path) -> str:
+        return self._read_status(path)[0]
 
     def meminfo(self) -> str:
         return self._read(self.meminfo_path)
@@ -90,11 +97,13 @@ class HostReader:
     def loadavg(self) -> str:
         return self._read(self.loadavg_path)
 
-    def ssh_config_sourced(self) -> str:
-        """Return config lines tagged with `# source: PATH`, in sshd processing order."""
-        main = self._read(self.ssh_path)
+    def ssh_config_read(self) -> tuple[str, bool]:
+        """Return source-tagged config text and whether the main file was readable."""
+        main, readable = self._read_status(self.ssh_path)
+        if not readable:
+            return "", False
         if not main:
-            return ""
+            return "", True
         pieces = [f"# source: {self.ssh_path}"]
         for line in main.splitlines():
             stripped = line.strip()
@@ -112,7 +121,11 @@ class HostReader:
                             pieces.append(content.rstrip("\n"))
                 continue
             pieces.append(line)
-        return "\n".join(pieces)
+        return "\n".join(pieces), True
+
+    def ssh_config_sourced(self) -> str:
+        """Return config lines tagged with `# source: PATH`, in sshd processing order."""
+        return self.ssh_config_read()[0]
 
     def ssh_config(self) -> str:
         return self.ssh_config_sourced()

@@ -100,8 +100,21 @@ def run(argv=None, reader=None) -> int:
                                    {"path": args.disk_path})
         findings.append(disk_finding)
     if "ssh" in selected:
-        ssh_text = reader.ssh_config_sourced() if hasattr(reader, "ssh_config_sourced") else reader.ssh_config()
+        if hasattr(reader, "ssh_config_read"):
+            ssh_text, readable = reader.ssh_config_read()
+        else:
+            ssh_text = (reader.ssh_config_sourced() if hasattr(reader, "ssh_config_sourced")
+                        else reader.ssh_config())
+            readable = True  # injected readers keep the old text-only contract
         findings.extend(check_ssh_config(ssh_text))
+        if not readable:
+            detail: dict = {}
+            path = getattr(reader, "ssh_path", None)
+            if path is not None:
+                detail["path"] = str(path)
+            findings.append(Finding(
+                "ssh", "unknown", "sshd_config could not be read", detail,
+            ))
     if "systemd" in selected:
         if not hasattr(reader, "failed_units"):
             findings.append(Finding("systemd", "unknown", "systemd check unavailable"))
