@@ -40,3 +40,12 @@ def test_report_dict_is_stable_across_instances():
     first = Report([]).to_dict()
     second = Report([]).to_dict()
     assert first == second
+
+
+def test_json_serializes_load_trends(capsys):
+    run(["--format", "json", "--fail-on", "none"], reader=WarningReader())
+    data = json.loads(capsys.readouterr().out)
+    load = next(finding for finding in data["findings"] if finding["check"] == "load")
+    assert data["schema_version"] == 1
+    assert load["detail"]["load5_per_cpu"] == 0.25
+    assert load["detail"]["load15_per_cpu"] == 0.25
