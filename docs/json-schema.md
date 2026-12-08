@@ -1,0 +1,48 @@
+# JSON contract (schema version 1)
+
+`python3 -m sysguard --format json` emits one object with three top-level keys. `schema_version` is `1`; it changes only on a breaking contract change. New checks may add new `check` values without a version bump, but existing field names and severity strings are stable.
+
+Example, generated on a healthy host (the disk percentage and messages vary by host):
+
+```json
+{
+  "schema_version": 1,
+  "summary": {
+    "worst": "warning",
+    "counts": { "ok": 3, "unknown": 0, "warning": 2, "critical": 0 }
+  },
+  "findings": [
+    {
+      "check": "ssh.root_login",
+      "severity": "warning",
+      "message": "PermitRootLogin allows direct root login",
+      "detail": { "scope": "global" }
+    },
+    {
+      "check": "load",
+      "severity": "ok",
+      "message": "1m load per CPU: 0.14",
+      "detail": { "load1_per_cpu": 0.14, "cpu_source": "host" }
+    }
+  ]
+}
+```
+
+## Fields
+
+- `summary.worst`: highest severity present, one of `ok`, `unknown`, `warning`, `critical`.
+- `summary.counts`: number of findings per severity; all four keys are always present.
+- `findings[]`: sorted by severity (`critical` first), then by `check` name.
+- `findings[].check`: stable identifier such as `memory`, `load`, `disk`, `ssh.root_login`.
+- `findings[].severity`: one of the four values above. `unknown` means the check could not obtain trustworthy data — it is never a pass and never a failure.
+- `findings[].detail`: check-specific numbers and context. `cpu_source` is `host`, `cgroup-v1`, or `cgroup-v2`; `scope` is `global` or a `Match ...` block from `sshd_config`.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | No finding reached the `--fail-on` threshold. |
+| `1` | At least one finding reached the `--fail-on` threshold. |
+| `2` | Usage error (invalid flag or value), emitted by `argparse`. |
+
+`--fail-on` accepts `none` (never exit 1), `warning` (default), and `critical`. `--quiet` suppresses all stdout while preserving the exit code, for CI jobs that only need the status.

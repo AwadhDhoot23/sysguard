@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from .checks import Finding
 
 _RANK = {"ok": 0, "unknown": 1, "warning": 2, "critical": 3}
+SCHEMA_VERSION = 1
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,7 @@ class Report:
         for finding in self.findings:
             counts[finding.severity] = counts.get(finding.severity, 0) + 1
         return {
+            "schema_version": SCHEMA_VERSION,
             "summary": {"worst": self.worst_severity(), "counts": counts},
             "findings": [asdict(f) for f in self.findings],
         }

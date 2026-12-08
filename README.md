@@ -20,7 +20,7 @@ python3 -m pytest -q
 python3 -m sysguard --format json --fail-on none
 ```
 
-`--fail-on` accepts `none`, `warning`, or `critical`. Exit code is `1` only when a finding meets the chosen threshold, so sysguard is safe in CI.
+`--fail-on` accepts `none`, `warning`, or `critical`. Exit code is `1` only when a finding meets the chosen threshold, so sysguard is safe to use in CI. `--quiet` suppresses output while keeping the exit code. The [JSON contract](docs/json-schema.md) documents `schema_version`, fields, severities, and exit codes.
 
 | Flag | Meaning |
 |---|---|
@@ -51,8 +51,8 @@ The `ssh.*` checks report the effective value per scope (`global` or `Match User
 
 ## Roadmap and known gaps
 
-The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: optional systemd checks, a versioned JSON contract, and CLI thresholds. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
+The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: optional systemd checks and CLI thresholds. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
 
-Solved so far: [malformed meminfo validation](https://github.com/lumen482/sysguard/issues/1), [cgroup-aware CPU quotas](https://github.com/lumen482/sysguard/issues/2), [tab-separated and Match-scoped sshd_config handling](https://github.com/lumen482/sysguard/issues/4), [bounded symlink-safe config reads](https://github.com/lumen482/sysguard/issues/5), and the [Python 3.10–3.14 CI matrix with an 85% coverage floor](https://github.com/lumen482/sysguard/issues/8).
+Solved so far: [versioned JSON and quiet mode](https://github.com/lumen482/sysguard/issues/6), [malformed meminfo validation](https://github.com/lumen482/sysguard/issues/1), [cgroup-aware CPU quotas](https://github.com/lumen482/sysguard/issues/2), [tab-separated and Match-scoped sshd_config handling](https://github.com/lumen482/sysguard/issues/4), [bounded symlink-safe config reads](https://github.com/lumen482/sysguard/issues/5), and the [Python 3.10–3.14 CI matrix with an 85% coverage floor](https://github.com/lumen482/sysguard/issues/8).
 
 Licensed under [MIT](LICENSE).
