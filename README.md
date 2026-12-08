@@ -9,7 +9,8 @@ Read-only Linux health and security checks. No writes, no shell calls, no third-
 | `memory` | `/proc/meminfo` | available memory below 20% (critical below 10%) |
 | `load` | `/proc/loadavg` + effective CPU count (cgroup v2/v1 quota aware) | 1m load per CPU at/above 2 (critical at 4) |
 | `disk` | `shutil.disk_usage` | filesystem at/above 85% (critical at 95%); detail includes the checked path and byte totals |
-| `ssh.*` | `/etc/ssh/sshd_config` | `PermitRootLogin yes`, `PasswordAuthentication yes`, `X11Forwarding yes` |
+| `ssh.*` | `/etc/ssh/sshd_config` + `Include` drop-ins | `PermitRootLogin yes`, `PasswordAuthentication yes`, `X11Forwarding yes` |
+| `systemd.failed` | `systemctl --failed --no-legend --plain` (opt-in) | one warning per failed unit |
 
 ## Usage
 
@@ -27,10 +28,12 @@ python3 -m sysguard --format json --fail-on none
 | `--format text` / `--format json` | Human-readable output or a machine-readable report. |
 | `--fail-on none` / `warning` / `critical` | Minimum severity that produces exit code `1`. |
 | `--disk-path PATH` | Filesystem to measure (default `/`). |
-| `--only CHECKS` | Comma-separated subset of `memory,load,disk,ssh`. |
+| `--only CHECKS` | Comma-separated subset of `memory,load,disk,ssh,systemd`. |
 | `--warn-memory N` / `--critical-memory N` | Available-memory percentages (defaults 20 / 10). |
 | `--warn-disk N` / `--critical-disk N` | Disk-usage percentages (defaults 85 / 95). |
 | `--warn-load-factor N` / `--critical-load-factor N` | Load per effective CPU (defaults 2 / 4). |
+| `--with-systemd` | Include failed-systemd-unit checks (read-only, 5s timeout). |
+| `--quiet` | Suppress stdout, preserve the exit code. |
 
 Invalid check names and inverted thresholds exit with code `2` before any check runs. For memory, a *lower* percentage is worse, so `--critical-memory` must be lower than `--warn-memory`; for disk and load it must be higher.
 
@@ -57,8 +60,8 @@ The `ssh.*` checks follow `Include` globs in place, read drop-ins through the sa
 
 ## Roadmap and known gaps
 
-The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: optional systemd checks and sshd finding provenance. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
+The [issue tracker](https://github.com/lumen482/sysguard/issues) documents current limitations in detail: sshd finding provenance. Issues labelled `good first issue` and `help wanted` are open to outside contributors.
 
-Solved so far: [check selection and custom thresholds](https://github.com/lumen482/sysguard/issues/7), [sshd drop-ins](https://github.com/lumen482/sysguard/issues/10), [disk path and byte totals](https://github.com/lumen482/sysguard/issues/11), [versioned JSON and quiet mode](https://github.com/lumen482/sysguard/issues/6), [malformed meminfo validation](https://github.com/lumen482/sysguard/issues/1), [cgroup-aware CPU quotas](https://github.com/lumen482/sysguard/issues/2), [tab-separated and Match-scoped sshd_config handling](https://github.com/lumen482/sysguard/issues/4), [bounded symlink-safe config reads](https://github.com/lumen482/sysguard/issues/5), and the [Python 3.10–3.14 CI matrix with an 85% coverage floor](https://github.com/lumen482/sysguard/issues/8).
+Solved so far: [failed-systemd-unit checks](https://github.com/lumen482/sysguard/issues/3), [check selection and custom thresholds](https://github.com/lumen482/sysguard/issues/7), [sshd drop-ins](https://github.com/lumen482/sysguard/issues/10), [disk path and byte totals](https://github.com/lumen482/sysguard/issues/11), [versioned JSON and quiet mode](https://github.com/lumen482/sysguard/issues/6), [malformed meminfo validation](https://github.com/lumen482/sysguard/issues/1), [cgroup-aware CPU quotas](https://github.com/lumen482/sysguard/issues/2), [tab-separated and Match-scoped sshd_config handling](https://github.com/lumen482/sysguard/issues/4), [bounded symlink-safe config reads](https://github.com/lumen482/sysguard/issues/5), and the [Python 3.10–3.14 CI matrix with an 85% coverage floor](https://github.com/lumen482/sysguard/issues/8).
 
 Licensed under [MIT](LICENSE).

@@ -5,9 +5,49 @@ import math
 import os
 import shutil
 import stat
+import subprocess
 from pathlib import Path
+from typing import Callable, Any
 
 MAX_FILE_BYTES = 1024 * 1024
+
+
+class SystemdUnavailable(Exception):
+    """Raised when failed units cannot be read (no systemd, timeout, permission)."""
+
+
+def parse_failed_units(text: str) -> list[dict[str, str]]:
+    """Turn `systemctl --failed --no-legend --plain` output into unit records."""
+    units: list[dict[str, str]] = []
+    for line in text.splitlines():
+        tokens = line.split()
+        if tokens and tokens[0] in ("●", "*"):
+            tokens = tokens[1:]
+        if len(tokens) < 4:
+            continue
+        failed_positions = [i for i in range(1, min(4, len(tokens))) if tokens[i] == "failed"]
+        if not failed_positions:
+            continue
+        failed_at = max(failed_positions)
+        units.append({
+            "unit": tokens[0],
+            "description": " ".join(tokens[failed_at + 1:]),
+        })
+    return units
+
+
+def run_systemctl_failed(runner: Callable[[list[str]], Any] | None = None) -> list[dict[str, str]]:
+    """Read failed units with a bounded, shell-free subprocess. Never mutates services."""
+    if runner is None:
+        def runner(cmd):
+            return subprocess.run(cmd, shell=False, timeout=5, capture_output=True, text=True)
+    try:
+        result = runner(["systemctl", "--failed", "--no-legend", "--plain"])
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise SystemdUnavailable(str(exc)) from exc
+    if result.returncode != 0 and not result.stdout:
+        raise SystemdUnavailable((result.stderr or "systemctl failed").strip())
+    return parse_failed_units(result.stdout)
 
 
 class HostReader:
@@ -73,6 +113,9 @@ class HostReader:
                 continue
             pieces.append(line)
         return "\n".join(pieces)
+
+    def failed_units(self, runner=None) -> list[dict[str, str]]:
+        return run_systemctl_failed(runner)
 
     def cpu_count(self) -> int:
         return os.cpu_count() or 1

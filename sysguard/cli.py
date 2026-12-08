@@ -4,11 +4,12 @@ import argparse
 import json
 
 from .checks import Finding, check_ssh_config, evaluate_disk, evaluate_load, evaluate_memory
-from .host import HostReader
+from .host import HostReader, SystemdUnavailable
 from .proc import parse_loadavg, parse_meminfo
 from .report import Report
 
-_ALL_CHECKS = ("memory", "load", "disk", "ssh")
+_ALL_CHECKS = ("memory", "load", "disk", "ssh", "systemd")
+_DEFAULT_CHECKS = _ALL_CHECKS[:-1]
 _THRESHOLD_PAIRS = (
     ("warn_memory", "critical_memory", "memory"),
     ("warn_disk", "critical_disk", "disk"),
@@ -34,18 +35,22 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--critical-disk", type=float, help="critical at this %% disk usage")
     parser.add_argument("--warn-load-factor", type=float, help="warn at this load per CPU")
     parser.add_argument("--critical-load-factor", type=float, help="critical at this load per CPU")
+    parser.add_argument("--with-systemd", action="store_true",
+                        help="include read-only failed-systemd-unit checks")
     return parser
 
 
 def run(argv=None, reader=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    selected = _ALL_CHECKS
+    selected = _DEFAULT_CHECKS
     if args.only:
         selected = tuple(name.strip() for name in args.only.split(",") if name.strip())
         unknown = [name for name in selected if name not in _ALL_CHECKS]
         if unknown:
             parser.error(f"unknown check(s): {', '.join(unknown)}")
+    if args.with_systemd and "systemd" not in selected:
+        selected = (*selected, "systemd")
     for warn_name, critical_name, check in _THRESHOLD_PAIRS:
         warn = getattr(args, warn_name)
         critical = getattr(args, critical_name)
@@ -96,6 +101,23 @@ def run(argv=None, reader=None) -> int:
         findings.append(disk_finding)
     if "ssh" in selected:
         findings.extend(check_ssh_config(reader.ssh_config()))
+    if "systemd" in selected:
+        if not hasattr(reader, "failed_units"):
+            findings.append(Finding("systemd", "unknown", "systemd check unavailable"))
+        else:
+            try:
+                units = reader.failed_units()
+            except SystemdUnavailable as exc:
+                findings.append(Finding("systemd", "unknown", f"systemd unavailable: {exc}"))
+            else:
+                if not units:
+                    findings.append(Finding("systemd", "ok", "no failed systemd units"))
+                for unit in units:
+                    findings.append(Finding(
+                        "systemd.failed", "warning",
+                        f"{unit['unit']}: {unit['description']}",
+                        {"unit": unit["unit"], "description": unit["description"]},
+                    ))
     report = Report(findings)
     if not args.quiet:
         if args.format == "json":
